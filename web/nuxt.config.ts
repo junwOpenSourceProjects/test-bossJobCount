@@ -20,8 +20,6 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
 
   ui: {
-    primary: '#1456f0',
-    gray: 'neutral',
     fonts: false
   },
 

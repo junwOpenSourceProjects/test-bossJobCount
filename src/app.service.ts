@@ -76,7 +76,9 @@ export class AppService {
             job.company = allJobs[i].company.name;
             job.desc = allJobs[i].desc;
             await this.entityManager.save(Job, job);
-        } catch(e) {}
+        } catch {
+            // skip failed item and continue
+        }
     }
   }
   

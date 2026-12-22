@@ -31,3 +31,5 @@ dist/
 .env.local
 .env.*.local
 *.local
+
+*.tsbuildinfo

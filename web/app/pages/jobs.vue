@@ -13,14 +13,14 @@ const jobs = [
 ]
 
 const columns = [
-  { key: 'id', label: 'ID' },
-  { key: 'title', label: '岗位' },
-  { key: 'company', label: '公司' },
-  { key: 'city', label: '城市' },
-  { key: 'salary', label: '薪资' },
-  { key: 'experience', label: '经验' },
-  { key: 'education', label: '学历' },
-  { key: 'status', label: '状态' }
+  { accessorKey: 'id', header: 'ID' },
+  { accessorKey: 'title', header: '岗位' },
+  { accessorKey: 'company', header: '公司' },
+  { accessorKey: 'city', header: '城市' },
+  { accessorKey: 'salary', header: '薪资' },
+  { accessorKey: 'experience', header: '经验' },
+  { accessorKey: 'education', header: '学历' },
+  { accessorKey: 'status', header: '状态' }
 ]
 
 const search = ref('')
@@ -64,7 +64,7 @@ const search = ref('')
       <UTable
         :data="jobs"
         :columns="columns"
-        :search="search"
+        v-model:global-filter="search"
       />
     </UCard>
   </div>
