@@ -49,6 +49,10 @@ minimumReleaseAgeExclude:
 - '@typescript-eslint/visitor-keys@8.77.0'
 - typescript-eslint@8.77.0
 overrides:
+  '@angular-devkit/core': '22.3.2'
+  '@angular-devkit/schematics': '22.3.2'
+  '@angular-devkit/schematics-cli': '22.3.2'
+  chokidar: '6.0.1'
   glob@>=13.0.5 <=14.0.5: ^14.0.6
   glob@>=9.0.0 <13.0.7: ^14.0.0
   minimatch@>=7.0.0 <11.0.1: ^11.0.1
