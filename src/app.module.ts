@@ -27,7 +27,6 @@ import { Job } from './entites/Job';
       logging: true,
       entities: [Job],
       poolSize: 10,
-      connectorPackage: 'mysql2',
       extra: {
           authPlugin: 'sha256_password',
       }
