@@ -1,29 +1,68 @@
 <script setup lang="ts">
 definePageMeta({
-  layout: 'default'
+  layout: 'default',
 })
 
-const jobs = [
-  { id: 1, title: 'Java 高级开发工程师', company: '字节跳动', city: '北京', salary: '35-55K', experience: '5-10年', education: '本科', status: '招聘中' },
-  { id: 2, title: 'Java 架构师', company: '阿里巴巴', city: '杭州', salary: '50-80K', experience: '8年以上', education: '本科', status: '招聘中' },
-  { id: 3, title: '后端开发 (Java)', company: '腾讯', city: '深圳', salary: '30-50K', experience: '3-5年', education: '本科', status: '招聘中' },
-  { id: 4, title: 'Java 开发实习生', company: '美团', city: '北京', salary: '300-400/天', experience: '在校生', education: '本科', status: '招聘中' },
-  { id: 5, title: '高级 Java 工程师', company: '京东', city: '北京', salary: '40-65K', experience: '5-10年', education: '本科', status: '已下线' },
-  { id: 6, title: 'Java 技术专家', company: '滴滴出行', city: '北京', salary: '60-90K', experience: '10年以上', education: '硕士', status: '招聘中' }
-]
+interface JobItem {
+  id: number
+  name: string
+  area: string
+  salary: string
+  link: string
+  company: string
+  desc: string
+}
+
+interface JobsResponse {
+  items: JobItem[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+const page = ref(1)
+const pageSize = 20
+const search = ref('')
+const keyword = ref('')
+
+const query = computed(() => ({ page: page.value, pageSize, keyword: keyword.value || undefined }))
+const { data, pending, refresh } = await useFetch<JobsResponse>('/api/jobs', { query })
+
+const jobs = computed(() => data.value?.items ?? [])
+const total = computed(() => data.value?.total ?? 0)
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 const columns = [
   { accessorKey: 'id', header: 'ID' },
-  { accessorKey: 'title', header: '岗位' },
+  { accessorKey: 'name', header: '岗位' },
   { accessorKey: 'company', header: '公司' },
-  { accessorKey: 'city', header: '城市' },
+  { accessorKey: 'area', header: '区域' },
   { accessorKey: 'salary', header: '薪资' },
-  { accessorKey: 'experience', header: '经验' },
-  { accessorKey: 'education', header: '学历' },
-  { accessorKey: 'status', header: '状态' }
 ]
 
-const search = ref('')
+function doSearch() {
+  keyword.value = search.value.trim()
+  page.value = 1
+  refresh()
+}
+
+function goPage(next: number) {
+  page.value = Math.min(Math.max(1, next), totalPages.value)
+  refresh()
+}
+
+function exportCsv() {
+  const header = ['id', 'name', 'company', 'area', 'salary', 'link']
+  const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const lines = [header.join(','), ...jobs.value.map((row) => header.map((k) => escape((row as unknown as Record<string, unknown>)[k])).join(','))]
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `boss-jobs-page-${page.value}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 </script>
 
 <template>
@@ -31,41 +70,34 @@ const search = ref('')
     <div class="flex items-center justify-between">
       <div>
         <h1 class="text-2xl font-bold">岗位列表</h1>
-        <p class="text-muted mt-1">共 {{ jobs.length }} 个岗位（数据为 mock）</p>
+        <p class="text-muted mt-1">共 {{ total.toLocaleString() }} 个岗位（第 {{ page }} / {{ totalPages }} 页）</p>
       </div>
       <div class="flex gap-2">
-        <UButton variant="outline" icon="i-lucide-filter">高级筛选</UButton>
-        <UButton variant="outline" icon="i-lucide-download">导出 CSV</UButton>
+        <UButton variant="outline" icon="i-lucide-download" :disabled="!jobs.length" @click="exportCsv">导出 CSV</UButton>
       </div>
     </div>
 
     <UCard>
       <template #header>
-        <div class="flex items-center justify-between">
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            placeholder="搜索岗位 / 公司 / 城市..."
-            class="w-80"
-          />
-          <div class="flex gap-2">
-            <USelectMenu
-              :items="['全部城市', '北京', '上海', '深圳', '广州', '杭州']"
-              placeholder="城市"
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <UInput
+              v-model="search"
+              icon="i-lucide-search"
+              placeholder="搜索岗位 / 公司 / 区域..."
+              class="w-80"
+              @keyup.enter="doSearch"
             />
-            <USelectMenu
-              :items="['全部', '招聘中', '已下线']"
-              placeholder="状态"
-            />
+            <UButton :loading="pending" @click="doSearch">搜索</UButton>
+          </div>
+          <div class="flex items-center gap-2">
+            <UButton variant="outline" :disabled="page <= 1" @click="goPage(page - 1)">上一页</UButton>
+            <UButton variant="outline" :disabled="page >= totalPages" @click="goPage(page + 1)">下一页</UButton>
           </div>
         </div>
       </template>
 
-      <UTable
-        :data="jobs"
-        :columns="columns"
-        v-model:global-filter="search"
-      />
+      <UTable :data="jobs" :columns="columns" :loading="pending" />
     </UCard>
   </div>
 </template>

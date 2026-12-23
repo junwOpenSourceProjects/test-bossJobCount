@@ -1,22 +1,71 @@
 <script setup lang="ts">
 definePageMeta({
-  layout: 'default'
+  layout: 'default',
 })
 
-const stats = [
-  { label: '岗位总数', value: '12,847', icon: 'i-lucide-briefcase', change: '+156 今日' },
-  { label: '在招公司', value: '1,243', icon: 'i-lucide-building', change: '+8 今日' },
-  { label: '平均薪资', value: '28.5K', icon: 'i-lucide-trending-up', change: '+1.2K 较上周' },
-  { label: '爬虫任务', value: '3/5', icon: 'i-lucide-spider', change: '运行中' }
-]
+interface StatsResponse {
+  total: number
+  companyCount: number
+  avgSalaryK: number
+  cities: { city: string; count: number; percent: number }[]
+  salaryBuckets: { range: string; count: number }[]
+  trend: { date: string; count: number }[]
+}
 
-const topCities = [
-  { city: '北京', count: 3421, percent: 27 },
-  { city: '上海', count: 3102, percent: 24 },
-  { city: '深圳', count: 2587, percent: 20 },
-  { city: '广州', count: 1893, percent: 15 },
-  { city: '杭州', count: 1543, percent: 12 }
-]
+const { data: stats, refresh, pending } = await useFetch<StatsResponse>('/api/stats')
+
+const starting = ref(false)
+const message = ref('')
+const isError = ref(false)
+
+const statCards = computed(() => [
+  {
+    label: '岗位总数',
+    value: (stats.value?.total ?? 0).toLocaleString(),
+    icon: 'i-lucide-briefcase',
+    change: `覆盖 ${stats.value?.cities?.length ?? 0} 个城市`,
+  },
+  {
+    label: '在招公司',
+    value: (stats.value?.companyCount ?? 0).toLocaleString(),
+    icon: 'i-lucide-building',
+    change: '按公司名去重',
+  },
+  {
+    label: '平均薪资',
+    value: `${stats.value?.avgSalaryK ?? 0}K`,
+    icon: 'i-lucide-trending-up',
+    change: '按薪资区间中值估算',
+  },
+  {
+    label: '覆盖城市',
+    value: String(stats.value?.cities?.length ?? 0),
+    icon: 'i-lucide-map-pin',
+    change: '城市分布 TOP 10',
+  },
+])
+
+const topCities = computed(() => stats.value?.cities ?? [])
+
+async function startSpider() {
+  starting.value = true
+  message.value = ''
+  isError.value = false
+  try {
+    const res = await $fetch<{ keyword: string; found: number; inserted: number; skipped: number }>('/api/spider/start', {
+      method: 'POST',
+      body: {},
+    })
+    message.value = `爬虫完成（${res.keyword}）：找到 ${res.found} 条，新增 ${res.inserted} 条，跳过 ${res.skipped} 条`
+    await refresh()
+  } catch (e: unknown) {
+    isError.value = true
+    const err = e as { data?: { message?: string }; message?: string }
+    message.value = `爬虫启动失败：${err?.data?.message || err?.message || '未知错误'}`
+  } finally {
+    starting.value = false
+  }
+}
 </script>
 
 <template>
@@ -27,18 +76,25 @@ const topCities = [
         <p class="text-muted mt-1">实时监控招聘市场动态</p>
       </div>
       <div class="flex gap-2">
-        <UButton variant="outline" icon="i-lucide-refresh-cw">刷新数据</UButton>
-        <UButton icon="i-lucide-play" color="primary">启动爬虫</UButton>
+        <UButton variant="outline" icon="i-lucide-refresh-cw" :loading="pending" @click="refresh()">刷新数据</UButton>
+        <UButton icon="i-lucide-play" color="primary" :loading="starting" @click="startSpider">启动爬虫</UButton>
       </div>
     </div>
 
+    <UAlert
+      v-if="message"
+      :color="isError ? 'error' : 'success'"
+      :title="message"
+      :icon="isError ? 'i-lucide-alert-circle' : 'i-lucide-check-circle'"
+    />
+
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-      <UCard v-for="stat in stats" :key="stat.label">
+      <UCard v-for="stat in statCards" :key="stat.label">
         <div class="flex items-center justify-between">
           <div>
             <p class="text-sm text-muted">{{ stat.label }}</p>
             <p class="text-2xl font-bold mt-1">{{ stat.value }}</p>
-            <p class="text-xs text-success mt-1">{{ stat.change }}</p>
+            <p class="text-xs text-muted mt-1">{{ stat.change }}</p>
           </div>
           <div class="size-12 rounded-lg bg-primary/10 flex items-center justify-center">
             <UIcon :name="stat.icon" class="size-6 text-primary" />
@@ -55,8 +111,8 @@ const topCities = [
             <UButton to="/analytics" variant="ghost" size="sm">详细分析</UButton>
           </div>
         </template>
-        <div class="space-y-4">
-          <div v-for="item in topCities" :key="item.city" class="space-y-2">
+        <div v-if="topCities.length" class="space-y-4">
+          <div v-for="item in topCities.slice(0, 5)" :key="item.city" class="space-y-2">
             <div class="flex justify-between text-sm">
               <span class="font-medium">{{ item.city }}</span>
               <span class="text-muted">{{ item.count.toLocaleString() }} ({{ item.percent }}%)</span>
@@ -64,6 +120,7 @@ const topCities = [
             <UProgress :value="item.percent" :max="100" />
           </div>
         </div>
+        <p v-else class="text-sm text-muted">暂无数据，点击「启动爬虫」抓取第一批岗位。</p>
       </UCard>
 
       <UCard>
@@ -79,9 +136,6 @@ const topCities = [
           </UButton>
           <UButton to="/spider" variant="outline" class="w-full justify-start" icon="i-lucide-spider">
             爬虫管理
-          </UButton>
-          <UButton variant="outline" class="w-full justify-start" icon="i-lucide-download">
-            导出报表
           </UButton>
         </div>
       </UCard>

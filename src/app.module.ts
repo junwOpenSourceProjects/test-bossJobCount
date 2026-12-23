@@ -17,17 +17,18 @@ import { Job } from './entites/Job';
 @Module({
   imports: [
     TypeOrmModule.forRoot({
-      type: "mysql",
-      host: process.env.DB_HOST || "localhost",
+      type: 'mysql',
+      host: process.env.DB_HOST || 'localhost',
       port: Number(process.env.DB_PORT || 3306),
-      username: process.env.DB_USER || "root",
-      password: process.env.DB_PASS !== undefined ? process.env.DB_PASS : "guang",
-      database: process.env.DB_NAME || "boss-spider",
+      username: process.env.DB_USER || 'root',
+      password: process.env.DB_PASS || '',
+      database: process.env.DB_NAME || 'boss-spider',
       synchronize: process.env.DB_SYNCHRONIZE !== 'false',
       logging: process.env.DB_LOGGING === 'true',
       entities: [Job],
       poolSize: 10,
-    })
+    }),
+    TypeOrmModule.forFeature([Job]),
   ],
   controllers: [AppController],
   providers: [AppService],

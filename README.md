@@ -57,9 +57,20 @@ npm install
 
 npm run start:dev
 
-数据库使用的docker容器，需要先配置连接
+数据库使用的docker容器，需要先配置连接（默认 `localhost:3306`，库名 `boss-spider`，账号 `root`，密码走环境变量 `DB_PASS`，默认空）
 
-sql文件如下：
+## API 与爬虫参数
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/jobs?page=1&pageSize=20&keyword=&city=&company=` | 岗位分页列表 |
+| `GET /api/stats` | 看板统计（总数 / 公司数 / 平均薪资 / 城市分布 / 薪资区间 / 近 7 日趋势） |
+| `POST /api/spider/start` | 启动爬虫，body: `{ keyword, city, maxPages, headless }` |
+| `GET /start-spider` | 兼容旧接口，按默认参数启动爬虫 |
+
+爬虫参数默认值：`keyword=java`、`city=101210100`（杭州）、`maxPages=0`（全部页，最大 50）、`headless=true`；按 `job.link` 去重，重复抓取不会重复入库。
+
+sql文件如下（`created_at` 列由 TypeORM `synchronize` 自动补充，默认开启）：
 
 -- auto-generated definition
 create table job

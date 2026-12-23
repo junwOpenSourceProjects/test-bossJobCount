@@ -11,9 +11,15 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // 后端 NestJS 默认跑在 3000，前端 dev 用 3001 避免端口冲突
+  devServer: {
+    port: 3001
+  },
+
+  // 同源 /api/* 代理到 NestJS 后端
   routeRules: {
     '/api/**': {
-      cors: true
+      proxy: 'http://localhost:3000/api/**'
     }
   },
 

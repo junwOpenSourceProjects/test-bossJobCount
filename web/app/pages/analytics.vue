@@ -1,27 +1,25 @@
 <script setup lang="ts">
 definePageMeta({
-  layout: 'default'
+  layout: 'default',
 })
 
-const cityData = [
-  { city: '北京', jobs: 3421, salary: 32 },
-  { city: '上海', jobs: 3102, salary: 30 },
-  { city: '深圳', jobs: 2587, salary: 29 },
-  { city: '广州', jobs: 1893, salary: 25 },
-  { city: '杭州', jobs: 1543, salary: 28 },
-  { city: '成都', jobs: 987, salary: 22 },
-  { city: '南京', jobs: 765, salary: 24 }
-]
+interface StatsResponse {
+  total: number
+  companyCount: number
+  avgSalaryK: number
+  cities: { city: string; count: number; percent: number }[]
+  salaryBuckets: { range: string; count: number }[]
+  trend: { date: string; count: number }[]
+}
 
-const trend = [
-  { date: '12-01', count: 8500 },
-  { date: '12-02', count: 9120 },
-  { date: '12-03', count: 9870 },
-  { date: '12-04', count: 10230 },
-  { date: '12-05', count: 11500 },
-  { date: '12-06', count: 10890 },
-  { date: '12-07', count: 12340 }
-]
+const { data: stats, pending } = await useFetch<StatsResponse>('/api/stats')
+
+const cityData = computed(() => stats.value?.cities ?? [])
+const trend = computed(() => stats.value?.trend ?? [])
+const salaryBuckets = computed(() => stats.value?.salaryBuckets ?? [])
+const maxCityCount = computed(() => Math.max(1, ...cityData.value.map((c) => c.count)))
+const maxTrendCount = computed(() => Math.max(1, ...trend.value.map((t) => t.count)))
+const maxBucketCount = computed(() => Math.max(1, ...salaryBuckets.value.map((b) => b.count)))
 </script>
 
 <template>
@@ -36,20 +34,21 @@ const trend = [
         <template #header>
           <h3 class="font-semibold">城市岗位数对比</h3>
         </template>
-        <div class="space-y-3">
+        <div v-if="cityData.length" class="space-y-3">
           <div v-for="item in cityData" :key="item.city" class="space-y-1">
             <div class="flex justify-between text-sm">
               <span>{{ item.city }}</span>
-              <span class="text-muted">{{ item.jobs.toLocaleString() }}</span>
+              <span class="text-muted">{{ item.count.toLocaleString() }}</span>
             </div>
-            <UProgress :value="(item.jobs / 3500) * 100" :max="100" />
+            <UProgress :value="(item.count / maxCityCount) * 100" :max="100" />
           </div>
         </div>
+        <p v-else class="text-sm text-muted">{{ pending ? '加载中…' : '暂无数据' }}</p>
       </UCard>
 
       <UCard>
         <template #header>
-          <h3 class="font-semibold">近 7 日岗位增长趋势</h3>
+          <h3 class="font-semibold">近 7 日岗位入库趋势</h3>
         </template>
         <div class="space-y-3">
           <div v-for="item in trend" :key="item.date" class="space-y-1">
@@ -58,9 +57,9 @@ const trend = [
               <span class="text-muted">{{ item.count.toLocaleString() }}</span>
             </div>
             <UProgress
-              :value="(item.count / 13000) * 100"
+              :value="(item.count / maxTrendCount) * 100"
               :max="100"
-              :color="item.count >= 11000 ? 'success' : 'primary'"
+              :color="item.count >= maxTrendCount ? 'success' : 'primary'"
             />
           </div>
         </div>
@@ -72,11 +71,10 @@ const trend = [
         <h3 class="font-semibold">薪资区间分布（K/月）</h3>
       </template>
       <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div v-for="range in ['<10', '10-20', '20-30', '30-50', '>50']" :key="range" class="text-center p-4 rounded-lg bg-elevated">
-          <div class="text-2xl font-bold text-primary">
-            {{ Math.floor(Math.random() * 3000) + 500 }}
-          </div>
-          <div class="text-sm text-muted mt-1">{{ range }}K</div>
+        <div v-for="bucket in salaryBuckets" :key="bucket.range" class="text-center p-4 rounded-lg bg-elevated">
+          <div class="text-2xl font-bold text-primary">{{ bucket.count.toLocaleString() }}</div>
+          <div class="text-sm text-muted mt-1">{{ bucket.range }}K</div>
+          <UProgress class="mt-2" :value="(bucket.count / maxBucketCount) * 100" :max="100" />
         </div>
       </div>
     </UCard>
